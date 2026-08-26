@@ -1,0 +1,601 @@
+/* ==========================================================================
+   The paper — a day counter for 27 January 2027.
+
+   Direction: a night desk. Ink-dark ground, faint graph-paper ruling, chalk-white
+   type, and exactly one accent — highlighter yellow — spent on the two things that
+   matter: the swipe under the count, and the square that is exam day.
+   ========================================================================== */
+
+:root {
+  --ink: #080b14;
+  --ink-raise: #0d1220;
+  --grid-line: rgba(226, 232, 245, 0.03);
+  --rule: rgba(226, 232, 245, 0.09);
+  --rule-strong: rgba(226, 232, 245, 0.18);
+
+  --chalk: #e9edf7;
+  --chalk-2: #98a2b8;
+  --chalk-3: #616a80;
+
+  --mark: #f2df4e;
+  --alarm: #ff6a45;
+
+  --page-max: 1180px;
+  --gutter: clamp(20px, 5vw, 56px);
+  --cell-gap: 4px;
+  --rail: 18px;
+}
+
+/* next/font sets --font-display / --font-body / --font-mono on <html>. Every use site
+   passes a var() fallback as well, so a failed font fetch degrades to a chosen stack
+   rather than to the browser's default serif. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background-color: var(--ink);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 30px 30px;
+  background-position: center top;
+  color: var(--chalk);
+  font-family: var(--font-body, Georgia), Georgia, "Times New Roman", serif;
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A single soft lamp behind the counter. Fixed, so it never scrolls into a seam. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(78vw 52vh at 22% 8%, rgba(242, 223, 78, 0.07), transparent 62%),
+    radial-gradient(100vw 70vh at 80% 100%, rgba(90, 120, 220, 0.09), transparent 68%);
+  z-index: 0;
+}
+
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Shell
+   -------------------------------------------------------------------------- */
+
+.page {
+  position: relative;
+  z-index: 1;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: clamp(22px, 4vw, 38px) var(--gutter) clamp(48px, 8vw, 96px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(38px, 6vw, 68px);
+}
+
+.eyebrow {
+  font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--chalk-3);
+}
+
+/* --------------------------------------------------------------------------
+   Masthead
+   -------------------------------------------------------------------------- */
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.masthead__mark {
+  font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--chalk);
+}
+
+.masthead__mark::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 11px;
+  border-radius: 1px;
+  background: var(--mark);
+  vertical-align: middle;
+}
+
+.masthead__meta {
+  font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--chalk-3);
+}
+
+/* --------------------------------------------------------------------------
+   Hero — the count
+   -------------------------------------------------------------------------- */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 2vw, 22px);
+}
+
+.hero__count {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: clamp(10px, 2vw, 26px);
+  flex-wrap: wrap;
+  margin-top: clamp(6px, 1.5vw, 14px);
+}
+
+/* Wraps the digits only, so the highlighter behind them can hug the number
+   instead of stretching across the whole row. */
+.hero__figure {
+  position: relative;
+  display: inline-block;
+}
+
+.hero__number {
+  position: relative;
+  z-index: 1;
+  display: block;
+  font-family: var(--font-display, system-ui), system-ui, sans-serif;
+  font-variation-settings: "wght" 800, "wdth" 85, "opsz" 48;
+  font-size: clamp(6.4rem, 23vw, 19rem);
+  line-height: 0.78;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--chalk);
+}
+
+/* The one risk on the page: a highlighter stroke dragged through the count,
+   the way you'd mark the date on a printed timetable. */
+.hero__swipe {
+  position: absolute;
+  z-index: 0;
+  left: -6%;
+  right: -7%;
+  bottom: 5%;
+  height: 24%;
+  border-radius: 3px 11px 4px 13px;
+  transform: rotate(-1.6deg);
+  background: linear-gradient(
+    92deg,
+    rgba(242, 223, 78, 0.62),
+    rgba(242, 223, 78, 0.95) 16%,
+    rgba(242, 223, 78, 0.72) 58%,
+    rgba(242, 223, 78, 0.93) 87%,
+    rgba(242, 223, 78, 0.55)
+  );
+  filter: blur(0.4px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 95%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 3%, #000 95%, transparent);
+  clip-path: inset(0 0 0 0);
+  animation: swipe-in 0.62s cubic-bezier(0.3, 0.9, 0.4, 1) 0.42s both;
+}
+
+.hero__swipe--alarm {
+  background: linear-gradient(
+    92deg,
+    rgba(255, 106, 69, 0.5),
+    rgba(255, 106, 69, 0.95) 20%,
+    rgba(255, 106, 69, 0.62) 64%,
+    rgba(255, 106, 69, 0.92) 90%,
+    rgba(255, 106, 69, 0.55)
+  );
+}
+
+@keyframes swipe-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.hero__line {
+  max-width: 46ch;
+  font-size: clamp(1.02rem, 1.5vw, 1.2rem);
+  line-height: 1.5;
+  color: var(--chalk-2);
+}
+
+.hero__line em {
+  font-style: italic;
+  color: var(--chalk);
+}
+
+/* --------------------------------------------------------------------------
+   Stat band
+   -------------------------------------------------------------------------- */
+
+.band {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 20px 18px 19px 0;
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--rule);
+  padding-left: clamp(16px, 3vw, 32px);
+}
+
+.stat__value {
+  font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+  font-size: clamp(1.02rem, 2.1vw, 1.45rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--chalk);
+  white-space: nowrap;
+}
+
+.stat__value i {
+  font-style: normal;
+  font-size: 0.58em;
+  color: var(--chalk-2);
+  padding: 0 0.6em 0 0.06em;
+}
+
+.stat__value i:last-child {
+  padding-right: 0;
+}
+
+.stat__label {
+  font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--chalk-3);
+}
+
+.stat__sep {
+  color: var(--chalk-3);
+  padding: 0 0.22em;
+}
+
+.stat__tick-sec {
+  color: var(--mark);
+}
+
+/* --------------------------------------------------------------------------
+   Calendar — every day that is left
+   -------------------------------------------------------------------------- */
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.6vw, 26px);
+}
+
+.calendar__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.calendar__caption {
+  font-size: 0.95rem;
+  color: var(--chalk-2);
+  min-height: 1.5em;
+}
+
+.calendar__caption b {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--chalk);
+}
+
+.calendar__frame {
+  display: grid;
+  grid-template-columns: var(--rail) 1fr;
+  column-gap: 12px;
+  row-gap: 10px;
+  align-items: stretch;
+}
+
+.calendar__months,
+.calendar__grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  column-gap: var(--cell-gap);
+}
+
+.calendar__months {
+  grid-template-rows: auto;
+}
+
+.calendar__month {
+  font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+  font-size: 0.54rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--chalk-3);
+  border-left: 1px solid var(--rule-strong);
+  padding-left: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.calendar__grid {
+  grid-template-rows: repeat(7, auto);
+  row-gap: var(--cell-gap);
+}
+
+.calendar__rail {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  row-gap: var(--cell-gap);
+}
+
+.calendar__rail span {
+  display: grid;
+  place-items: center end;
+  font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+  font-size: 0.54rem;
+  letter-spacing: 0.04em;
+  color: var(--chalk-3);
+}
+
+.calendar__weekhead {
+  display: none;
+}
+
+.cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: rgba(226, 232, 245, 0.1);
+  transition: background 0.18s ease, transform 0.18s ease;
+  animation: cell-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0ms) both;
+}
+
+/* Weekends read brighter, not warmer — yellow stays reserved for the paper itself. */
+.cell--weekend {
+  background: rgba(226, 232, 245, 0.28);
+}
+
+.cell--pad {
+  visibility: hidden;
+  animation: none;
+}
+
+.cell--today {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--chalk);
+}
+
+.cell--exam {
+  background: var(--mark);
+  box-shadow: 0 0 0 3px rgba(242, 223, 78, 0.14), 0 0 22px rgba(242, 223, 78, 0.45);
+  animation:
+    cell-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0ms) both,
+    exam-pulse 2.8s ease-in-out 1.4s infinite;
+}
+
+.calendar__grid:hover .cell:not(.cell--pad):hover {
+  background: var(--chalk);
+  transform: scale(1.35);
+}
+
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes exam-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(242, 223, 78, 0.14), 0 0 22px rgba(242, 223, 78, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(242, 223, 78, 0.05), 0 0 34px rgba(242, 223, 78, 0.75);
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+  font-size: 0.56rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--chalk-3);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: rgba(226, 232, 245, 0.1);
+}
+
+.legend i.is-weekend {
+  background: rgba(226, 232, 245, 0.28);
+}
+
+.legend i.is-today {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--chalk);
+}
+
+.legend i.is-exam {
+  background: var(--mark);
+}
+
+/* --------------------------------------------------------------------------
+   Footer
+   -------------------------------------------------------------------------- */
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: space-between;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--chalk-3);
+}
+
+.footer code {
+  font-family: inherit;
+  color: var(--chalk-2);
+}
+
+/* --------------------------------------------------------------------------
+   Loading placeholder — what the server renders before the clock is known
+   -------------------------------------------------------------------------- */
+
+.skeleton {
+  color: var(--chalk-3);
+  opacity: 0.35;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Narrow screens: the calendar turns back into an ordinary vertical calendar,
+   seven days across. Cell order is identical — a 7-row column grid and a
+   7-column row grid are transposes of the same sequence.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 760px) {
+  :root {
+    --cell-gap: 5px;
+  }
+
+  .band {
+    grid-template-columns: 1fr;
+  }
+
+  .stat {
+    padding: 15px 0 14px;
+  }
+
+  .stat + .stat {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    padding-left: 0;
+  }
+
+  .calendar__frame {
+    grid-template-columns: 1fr;
+    row-gap: 9px;
+  }
+
+  .calendar__spacer,
+  .calendar__months,
+  .calendar__rail {
+    display: none;
+  }
+
+  .calendar__weekhead {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    column-gap: var(--cell-gap);
+  }
+
+  .calendar__weekhead span {
+    text-align: center;
+    font-family: var(--font-mono, ui-monospace), ui-monospace, Consolas, monospace;
+    font-size: 0.54rem;
+    color: var(--chalk-3);
+  }
+
+  .calendar__grid {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: auto;
+  }
+
+  .calendar__grid:hover .cell:not(.cell--pad):hover {
+    transform: none;
+  }
+}
+
+/* `animation: none`, not a near-zero duration: the entry animations use `both` fill,
+   so a 0.001ms run would still stamp its keyframes on — leaving the calendar at
+   opacity 0 and the highlighter clipped away. Removing the animation outright falls
+   back to each element's own styles, which are already the finished state. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.001ms !important;
+  }
+}
